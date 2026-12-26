@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpoiRio — Leaf Analyzer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+      background: #071910;
+      color: #f1f8f4;
+    }
+
+    .forest-scene {
+      position: fixed;
+      inset: -6%;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(rgba(11, 38, 24, 0.44), rgba(6, 22, 14, 0.82)),
+        url('https://images.unsplash.com/photo-1448375240586-882707db888b?q=80&w=1600&auto=format&fit=crop')
+          no-repeat center center / cover;
+      filter: saturate(1.14) contrast(1.05);
+    }
+
+    .sun-rays {
+      position: fixed;
+      inset: -24%;
+      z-index: 1;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        -48deg,
+        transparent 0px,
+        transparent 92px,
+        rgba(228, 250, 176, 0.07) 136px,
+        transparent 196px
+      );
+      filter: blur(16px);
+    }
+
+    .forest-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 48%, transparent 32%, rgba(3, 13, 8, 0.84) 100%);
+    }
+
+    #fireflies-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .side-characters {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: stretch;
+      padding: 3.5vh 2.5vw;
+    }
+
+    .side-column {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .side-column.left-col {
+      align-self: flex-start;
+    }
+
+    .side-column.right-col {
+      align-self: flex-end;
+    }
+
+    .char-frame {
+      position: relative;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(165, 214, 167, 0.22);
+      background: rgba(8, 22, 18, 0.65);
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.68), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+      -webkit-mask-image:
+        linear-gradient(to right, transparent 0%, #000 12%, #000 88%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image:
+        linear-gradient(to right, transparent 0%, #000 12%, #000 88%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+      mask-composite: intersect;
+    }
+
+    .char-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: inset 0 0 34px 14px rgba(7, 25, 16, 0.78);
+    }
+
+    .char-frame.left {
+      width: 222px;
+      height: 402px;
+    }
+
+    .char-frame.right {
+      width: 220px;
+      height: 390px;
+    }
+
+    .char-frame img, .char-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 18%;
+      display: block;
+    }
+
+    #left-art {
+      object-fit: cover;
+      object-position: 50% 18%;
+      transform: none;
+    }
+
+    .char-frame.left.custom-art img,
+    .char-frame.left.custom-art video {
+      transform: none;
+      object-position: 50% 18%;
+    }
+
+    .char-caption {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      z-index: 2;
+      padding: 6px 10px;
+      border-radius: 12px;
+      background: rgba(5, 18, 12, 0.76);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(165, 214, 167, 0.22);
+      font-size: 10.5px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: #d7eed9;
+      text-align: center;
+    }
+
+    .side-dialogue {
+      max-width: 256px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: rgba(12, 38, 25, 0.56);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e8f5e9;
+      font-size: 12.2px;
+      font-style: italic;
+      line-height: 1.45;
+      text-align: center;
+      text-shadow: 0 0 12px rgba(165, 214, 167, 0.28);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+    }
+
+    .side-column.left-col .side-dialogue {
+      max-width: 222px;
+    }
+
+    .char-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 18px;
+      font-size: 12px;
+      color: rgba(241, 248, 244, 0.85);
+      background: linear-gradient(180deg, rgba(16, 33, 52, 0.7), rgba(7, 17, 27, 0.95));
+    }
+
+    .app-card {
+      position: relative;
+      z-index: 3;
+      width: 100%;
+      max-width: 530px;
+      background: linear-gradient(180deg, rgba(16, 52, 33, 0.78), rgba(9, 31, 20, 0.84));
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(165, 214, 167, 0.28);
+      border-radius: 28px;
+      padding: 30px 26px;
+      text-align: center;
+      box-shadow: 0 28px 68px rgba(0, 0, 0, 0.66), 0 0 44px rgba(165, 214, 167, 0.14);
+    }
+
+    .header-meta {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(165, 214, 167, 0.16);
+      border: 1px solid rgba(165, 214, 167, 0.26);
+      color: #b7e4c7;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #d7eed9;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #81c784;
+      box-shadow: 0 0 8px #81c784;
+    }
+
+    h1 { font-size: 27px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 6px; color: #fff; }
+    .subtitle { font-size: 14px; color: #c8e6c9; margin-bottom: 20px; line-height: 1.45; }
+
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .art-pickers {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .art-chip {
+      padding: 5px 12px;
+      font-size: 11.5px;
+      border-radius: 999px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.06);
+      color: #d7eed9;
+      border: 1px solid rgba(165, 214, 167, 0.24);
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .art-chip:hover {
+      background: rgba(165, 214, 167, 0.14);
+      border-color: rgba(165, 214, 167, 0.45);
+    }
+
+    button, .upload-btn {
+      padding: 11px 18px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border-radius: 14px;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    button:focus-visible, .upload-btn:focus-visible, .art-chip:focus-visible {
+      outline: 2px solid #b7e4c7;
+      outline-offset: 2px;
+    }
+
+    button {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    button:hover:not(:disabled), .upload-btn:hover { transform: translateY(-2px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+    .upload-btn {
+      background: linear-gradient(135deg, #4caf50, #2e7d32);
+      color: #fff;
+      box-shadow: 0 10px 24px rgba(46, 125, 50, 0.42);
+    }
+
+    .capture-btn {
+      background: linear-gradient(135deg, #66bb6a, #1b5e20);
+      color: #fff;
+      border: 1px solid rgba(165, 214, 167, 0.45);
+    }
+
+    .secondary-btn {
+      margin-top: 14px;
+      width: 100%;
+      background: rgba(165, 214, 167, 0.13);
+      color: #e8f5e9;
+      border: 1px solid rgba(165, 214, 167, 0.3);
+    }
+
+    input[type="file"] { display: none; }
+
+    .preview-box {
+      margin: 8px auto 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #preview-img, #webcam-container canvas {
+      width: 224px;
+      height: 224px;
+      object-fit: cover;
+      border-radius: 20px;
+      border: 2px solid rgba(165, 214, 167, 0.42);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52);
+      background: rgba(0, 0, 0, 0.3);
+    }
+
+    .loading-box {
+      display: none;
+      margin-top: 12px;
+      padding: 22px 18px;
+      border-radius: 22px;
+      background: rgba(7, 26, 16, 0.92);
+      border: 1px solid rgba(165, 214, 167, 0.35);
+      text-align: center;
+    }
+
+    .spinner {
+      width: 38px;
+      height: 38px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      border: 3px solid rgba(165, 214, 167, 0.2);
+      border-top-color: #a5d6a7;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .loading-title { font-size: 15px; font-weight: 600; color: #e8f5e9; margin-bottom: 4px; }
+    .loading-sub { font-size: 12.5px; color: #a5d6a7; }
+
+    .result-box {
+      display: none;
+      margin-top: 12px;
+      padding: 20px;
+      border-radius: 22px;
+      background: rgba(7, 26, 16, 0.92);
+      border: 1px solid rgba(165, 214, 167, 0.28);
+      text-align: left;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .leaf-title { font-size: 21px; font-weight: 700; color: #a5d6a7; margin-bottom: 4px; }
+    .scientific-name { font-size: 13px; font-style: italic; color: #81c784; margin-bottom: 14px; }
+
+    .char-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .char-item {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(165, 214, 167, 0.14);
+      padding: 10px 12px;
+      border-radius: 12px;
+    }
+    .char-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.7px; color: #9ccc65; margin-bottom: 4px; }
+    .char-value { font-size: 13px; color: #f1f8f4; line-height: 1.42; }
+
+    .info-stack { display: flex; flex-direction: column; gap: 10px; }
+
+    .uses-box {
+      background: rgba(76, 175, 80, 0.14);
+      padding: 12px 14px;
+      border-radius: 12px;
+      border-left: 3px solid #66bb6a;
+      font-size: 13.2px;
+      line-height: 1.55;
+      color: #e8f5e9;
+    }
+
+    .benefit-box {
+      background: rgba(129, 199, 132, 0.12);
+      padding: 12px 14px;
+      border-radius: 12px;
+      border-left: 3px solid #a5d6a7;
+      font-size: 13.2px;
+      line-height: 1.55;
+      color: #dcedc8;
+    }
+
+    .harm-box {
+      background: rgba(255, 138, 101, 0.14);
+      padding: 12px 14px;
+      border-radius: 12px;
+      border-left: 3px solid #ff8a65;
+      font-size: 13.2px;
+      line-height: 1.55;
+      color: #ffe0d6;
+    }
+
+    .prompt-box {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 18px;
+      border-radius: 14px;
+      border: 1px dashed rgba(255, 183, 77, 0.55);
+      font-size: 14px;
+      line-height: 1.6;
+      color: #fff3e0;
+      text-align: center;
+    }
+
+    .prompt-heading { font-size: 17px; font-weight: 700; color: #ffcc80; margin-bottom: 6px; }
+
+    .disclaimer-note {
+      margin-top: 14px;
+      font-size: 11px;
+      color: rgba(200, 230, 201, 0.68);
+      line-height: 1.45;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 1120px) { .side-characters { display: none; } }
+    @media (max-width: 560px) { .char-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="forest-scene" aria-hidden="true"></div>
+  <div class="sun-rays" aria-hidden="true"></div>
+  <div class="forest-vignette" aria-hidden="true"></div>
+  <canvas id="fireflies-canvas" aria-hidden="true"></canvas>
+
+  <div class="side-characters" aria-hidden="true">
+    <div class="side-column left-col">
+      <div class="char-frame left" id="left-frame">
+        <img id="left-art" src="file:///C:/Users/Intex/Downloads/1134998.png" alt="Makima portrait"
+          onload="document.getElementById('left-fallback').style.display='none'" onerror="this.style.display='none'" />
+        <div class="char-fallback" id="left-fallback"><strong>Makima Slot</strong></div>
+        <div class="char-caption">Makima</div>
+      </div>
+      <div class="side-dialogue">“Every leaf carries a quiet story in the mist.”</div>
+    </div>
+
+    <div class="side-column right-col">
+      <div class="char-frame right" id="right-frame">
+        <img id="right-art" src="file:///C:/Users/Intex/Downloads/375543.png" alt="Gojo artwork"
+          onload="document.getElementById('right-fallback').style.display='none'" onerror="this.style.display='none'" />
+        <div class="char-fallback" id="right-fallback"><strong>Gojo Slot</strong></div>
+        <div class="char-caption">Gojo</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-card">
+    <div class="header-meta">
+      <div class="badge">SpoiRio Botanical AI</div>
+      <div class="status-pill"><span class="status-dot"></span>17-Class Model Ready</div>
+    </div>
+    <h1>Leaf Analyzer</h1>
+    <p class="subtitle">Identify leaves &amp; explore their botanical profile</p>
+
+    <div class="btn-group">
+      <button type="button" id="camera-btn" onclick="startWebcamMode()">Live Camera</button>
+      <button type="button" id="capture-btn" class="capture-btn" style="display: none;" onclick="captureWebcamPhoto()">Capture Photo</button>
+      <button type="button" id="stop-cam-btn" style="display: none;" onclick="stopWebcamMode()">Stop</button>
+      <label class="upload-btn" for="image-upload">Choose from Gallery</label>
+      <input type="file" id="image-upload" accept="image/*" onchange="handleImageUpload(event)" />
+    </div>
+
+    <div class="art-pickers">
+      <label class="art-chip" for="left-art-upload">Load Left Art</label>
+      <input type="file" id="left-art-upload" accept="image/*,video/*" onchange="handleSideArtUpload(event, 'left')" />
+      <label class="art-chip" for="right-art-upload">Load Right Art</label>
+      <input type="file" id="right-art-upload" accept="image/*,video/*" onchange="handleSideArtUpload(event, 'right')" />
+    </div>
+
+    <div class="preview-box">
+      <div id="webcam-container" style="display: none;"></div>
+      <img id="preview-img" style="display: none;" alt="Selected leaf" />
+    </div>
+
+    <div id="loading-box" class="loading-box" role="status" aria-live="polite">
+      <div class="spinner"></div>
+      <div id="loading-title" class="loading-title">Checking photo...</div>
+      <div id="loading-sub" class="loading-sub">Please wait while the image is analyzed.</div>
+    </div>
+
+    <div id="result-box" class="result-box">
+      <div id="leaf-details" style="display: none;">
+        <div id="leaf-name" class="leaf-title"></div>
+        <div id="scientific-name" class="scientific-name"></div>
+
+        <div class="char-grid">
+          <div class="char-item"><div class="char-label">Shape &amp; Margin</div><div id="char-shape" class="char-value"></div></div>
+          <div class="char-item"><div class="char-label">Texture &amp; Color</div><div id="char-texture" class="char-value"></div></div>
+          <div class="char-item"><div class="char-label">Aroma / Scent</div><div id="char-aroma" class="char-value"></div></div>
+          <div class="char-item"><div class="char-label">Plant Type &amp; Work</div><div id="char-work" class="char-value"></div></div>
+        </div>
+
+        <div class="info-stack">
+          <div id="leaf-uses" class="uses-box"></div>
+          <div id="leaf-benefits" class="benefit-box"></div>
+          <div id="leaf-harm" class="harm-box"></div>
+        </div>
+      </div>
+
+      <div id="retry-prompt" class="prompt-box" style="display: none;">
+        <div class="prompt-heading">Try again</div>
+        No confident leaf match found. Try another clear, well-lit leaf photo.
+      </div>
+
+      <button type="button" class="secondary-btn" onclick="triggerNextScan()">Scan Another Image</button>
+    </div>
+
+    <p class="disclaimer-note">
+      Botanical profiles, benefits, and cautions are for general educational reference only—not medical advice.
+    </p>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+  <script>
+    function handleSideArtUpload(event, side) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const frame = document.getElementById(side === "left" ? "left-frame" : "right-frame");
+      const fallback = document.getElementById(side === "left" ? "left-fallback" : "right-fallback");
+      const caption = frame.querySelector(".char-caption");
+      const url = URL.createObjectURL(file);
+      frame.classList.add("custom-art");
+      frame.querySelectorAll("img, video").forEach((el) => el.remove());
+      if (file.type.startsWith("video/")) {
+        const vid = document.createElement("video");
+        vid.src = url; vid.autoplay = true; vid.loop = true; vid.muted = true; vid.playsInline = true;
+        frame.prepend(vid);
+      } else {
+        const img = document.createElement("img");
+        img.src = url; img.alt = side + " art";
+        img.style.objectPosition = "50% 18%";
+        frame.prepend(img);
+      }
+      if (caption) frame.appendChild(caption);
+      fallback.style.display = "none";
+      event.target.value = "";
+    }
+
+    (function startFireflyCanvas() {
+      const canvas = document.getElementById("fireflies-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let width = 0, height = 0, dpr = 1;
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth; height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr); canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      const particles = Array.from({ length: 42 }, (_, i) => ({
+        x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+        r: 1.4 + Math.random() * 2.8, vx: (Math.random() - 0.5) * 0.28,
+        vy: -0.18 - Math.random() * 0.42, phase: Math.random() * Math.PI * 2, isLeaf: i % 7 === 0
+      }));
+      resize();
+      window.addEventListener("resize", resize);
+      let t = 0;
+      function render() {
+        ctx.clearRect(0, 0, width, height);
+        t += 0.016;
+        for (const p of particles) {
+          if (!reduceMotion) {
+            p.x += p.vx + Math.sin(t * 0.8 + p.phase) * 0.22;
+            p.y += p.vy;
+            if (p.y < -24) { p.y = height + 24; p.x = Math.random() * width; }
+            if (p.x < -24) p.x = width + 24;
+            if (p.x > width + 24) p.x = -24;
+          }
+          const alpha = 0.28 + 0.62 * (0.5 + 0.5 * Math.sin(t * 2.2 + p.phase));
+          if (p.isLeaf) {
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(t * 0.7 + p.phase);
+            ctx.fillStyle = `rgba(165, 214, 167, ${alpha * 0.75})`;
+            ctx.beginPath(); ctx.ellipse(0, 0, p.r * 2.3, p.r * 0.95, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          } else {
+            const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 4.2);
+            glow.addColorStop(0, `rgba(252, 246, 178, ${alpha})`);
+            glow.addColorStop(1, "rgba(232, 238, 148, 0)");
+            ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 4.2, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        requestAnimationFrame(render);
+      }
+      requestAnimationFrame(render);
+    })();
+
+    const LeafBackendEngine = (() => {
+      const MODEL_URL = "https://teachablemachine.withgoogle.com/models/dJ-wqnvLD/";
+      const MIN_MATCH = 0.85;
+      const MAX_MATCH = 1.0;
+      const MIN_MARGIN = 0.12;
+
+      const BLOCKED_CLASSES = new Set([
+        "non leaf thing",
+        "non-leaf thing",
+        "not a leaf",
+        "other",
+        "unknown",
+        "background"
+      ]);
+
+      const LEAF_DATABASE = {
+        "papaya leaf": {
+          name: "Papaya leaf",
+          scientific: "Carica papaya",
+          shape: "Large, deeply lobed palmate leaves with toothed margins",
+          texture: "Smooth, slightly papery green lamina with hollow petiole",
+          aroma: "Mild green sap scent",
+          work: "Tropical fruit tree — photosynthesis & herbal extract source",
+          uses: "Uses: Traditional herbal decoctions, digestive support, and botanical study.",
+          benefits: "Benefits: Contains papain and antioxidants linked to digestion and immune support.",
+          harm: "Harm / Caution: Raw sap can irritate skin or eyes; avoid high doses during pregnancy or with blood thinners."
+        },
+        "guava leaf": {
+          name: "Guava leaf",
+          scientific: "Psidium guajava",
+          shape: "Oblong to oval with prominent parallel veins",
+          texture: "Slightly leathery, softly pubescent underside",
+          aroma: "Mild spicy-earthy leaf aroma when crushed",
+          work: "Evergreen fruit tree — canopy protection & traditional tea leaf",
+          uses: "Uses: Herbal infusions, oral rinses, and folk wellness preparations.",
+          benefits: "Benefits: Rich in polyphenols; traditionally used for gut comfort and soothing gums.",
+          harm: "Harm / Caution: Concentrated extracts may cause constipation or mild stomach upset."
+        },
+        "hibiscus leaf": {
+          name: "Hibiscus leaf",
+          scientific: "Hibiscus rosa-sinensis",
+          shape: "Ovate to heart-shaped with coarsely toothed edges",
+          texture: "Glossy green, smooth to slightly textured",
+          aroma: "Subtle fresh green plant scent",
+          work: "Flowering shrub — pollinator habitat & hair-care botanical",
+          uses: "Uses: Hair masks, herbal pastes, and garden ornamentals.",
+          benefits: "Benefits: Mucilage helps condition hair and soothe dry scalp.",
+          harm: "Harm / Caution: Rare contact sensitivity; avoid ingesting unwashed ornamental leaves."
+        },
+        "neem leaf": {
+          name: "Neem leaf",
+          scientific: "Azadirachta indica",
+          shape: "Compound leaflets, narrow lance-shaped with serrated edges",
+          texture: "Firm, smooth, deep green leaflets",
+          aroma: "Strong, distinctive bitter-herbal fragrance",
+          work: "Hardy medicinal tree — shade, air cooling & natural pest defense",
+          uses: "Uses: Ayurvedic skincare, bathing infusions, and organic leaf extracts.",
+          benefits: "Benefits: Valued for antimicrobial traditions and skin hygiene.",
+          harm: "Harm / Caution: Never give internally to children; excessive oral use can stress liver or kidneys."
+        },
+        "jamun/back-berry leaf": {
+          name: "Jamun / Blackberry leaf",
+          scientific: "Syzygium cumini",
+          shape: "Opposite, elliptic to oblong with smooth margins",
+          texture: "Thick, glossy, leathery dark green",
+          aroma: "Mild astringent aroma",
+          work: "Evergreen fruit tree — dense shade & traditional botanical",
+          uses: "Uses: Herbal powders, decoctions, and botanical reference.",
+          benefits: "Benefits: Tannins and flavonoids support traditional metabolic wellness.",
+          harm: "Harm / Caution: May lower blood sugar; consult a doctor if on diabetes medication."
+        },
+        "banana leaf": {
+          name: "Banana leaf",
+          scientific: "Musa acuminata",
+          shape: "Very large, oblong blade with pinnate venation",
+          texture: "Waxy, smooth, water-repellent surface",
+          aroma: "Fresh, clean grassy fragrance when warmed",
+          work: "Tropical herb — moisture retention & eco-friendly food wrap",
+          uses: "Uses: Serving plates, steaming food, and cultural ceremonies.",
+          benefits: "Benefits: Biodegradable, hygienic surface; adds light polyphenols when steaming.",
+          harm: "Harm / Caution: Not meant to be eaten directly; fibrous edges can cause irritation."
+        },
+        "peepal leaf": {
+          name: "Peepal leaf",
+          scientific: "Ficus religiosa",
+          shape: "Broad heart-shaped with a long drip-tip tail",
+          texture: "Smooth, waxy green with fine network veins",
+          aroma: "Mild natural foliage scent",
+          work: "Large sacred fig tree — microclimate cooling & biodiversity support",
+          uses: "Uses: Cultural heritage, leaf-skeleton art, and traditional remedies.",
+          benefits: "Benefits: High canopy biomass supports birds, insects, and local shade.",
+          harm: "Harm / Caution: Milky latex in stems can irritate sensitive skin or eyes."
+        },
+        "coconut leaf": {
+          name: "Coconut leaf",
+          scientific: "Cocos nucifera",
+          shape: "Long pinnate frond with many narrow leaflets",
+          texture: "Tough, fibrous, glossy green pinnae",
+          aroma: "Neutral dry-palm scent",
+          work: "Coastal palm — wind buffering & structural frond support",
+          uses: "Uses: Weaving, baskets, thatching, and festive decor.",
+          benefits: "Benefits: Durable, renewable natural fiber with low waste.",
+          harm: "Harm / Caution: Sharp edges and stiff midribs can cause cuts or scratches."
+        },
+        "taad/wine leaf": {
+          name: "Taad / Palm leaf",
+          scientific: "Borassus flabellifer",
+          shape: "Fan-shaped palmate segments radiating from a stalk",
+          texture: "Stiff, pleated, fibrous green segments",
+          aroma: "Subtle dry palm aroma",
+          work: "Tall fan palm — drought resilience & craft material",
+          uses: "Uses: Hand fans, mats, eco-crafts, and traditional manuscripts.",
+          benefits: "Benefits: Strong, long-lasting natural fiber.",
+          harm: "Harm / Caution: Serrated petioles or edges can cause mechanical skin injury."
+        },
+        "indian borage/mexican mint leaf(ajwain)": {
+          name: "Indian Borage / Ajwain leaf",
+          scientific: "Coleus amboinicus",
+          shape: "Broadly oval with scalloped margins",
+          texture: "Thick, fleshy, velvety with fine hairs",
+          aroma: "Strong oregano/thyme-like fragrance",
+          work: "Succulent herb — water storage & culinary/herbal foliage",
+          uses: "Uses: Savory fritters, chutneys, and warm herbal teas.",
+          benefits: "Benefits: Aromatic oils soothe mild throat discomfort and digestion.",
+          harm: "Harm / Caution: Large amounts may cause heartburn or allergic reaction in sensitive people."
+        },
+        "marigold leaf": {
+          name: "Marigold leaf",
+          scientific: "Tagetes",
+          shape: "Pinnately divided into narrow, toothed segments",
+          texture: "Slightly rough, oil-gland dotted green",
+          aroma: "Sharp, pungent marigold scent",
+          work: "Annual herb — companion pest deterrence in gardens",
+          uses: "Uses: Garden intercropping, compost, and natural dye studies.",
+          benefits: "Benefits: Helps protect nearby crops from certain soil or foliar pests.",
+          harm: "Harm / Caution: Can trigger contact dermatitis; avoid eating raw foliage."
+        },
+        "aloe vera": {
+          name: "Aloe vera",
+          scientific: "Aloe barbadensis miller",
+          shape: "Thick, tapering rosettes with spiny margins",
+          texture: "Succulent, firm outer rind with clear gel inside",
+          aroma: "Faint fresh sap scent",
+          work: "Succulent plant — moisture storage & topical soothing gel",
+          uses: "Uses: Skincare gels, sun-soothing care, and wellness formulas.",
+          benefits: "Benefits: Hydrates skin and calms minor surface irritation.",
+          harm: "Harm / Caution: Yellow latex beneath rind is a strong laxative and can cause cramps; patch-test first."
+        },
+        "rose leaf": {
+          name: "Rose leaf",
+          scientific: "Rosa",
+          shape: "Compound leaves with oval, finely serrated leaflets",
+          texture: "Semi-glossy to matte green with crisp veins",
+          aroma: "Light green floral-herbal note",
+          work: "Woody shrub — energy synthesis for blooms & compost",
+          uses: "Uses: Botanical study, composting, and herbal blends.",
+          benefits: "Benefits: Adds organic matter and mild antioxidants in blends.",
+          harm: "Harm / Caution: Thorns and pesticide residues on florist roses can harm skin."
+        },
+        "bay leaf": {
+          name: "Bay leaf",
+          scientific: "Laurus nobilis",
+          shape: "Lanceolate to elliptic with slightly wavy margins",
+          texture: "Rigid, smooth, aromatic green/olive lamina",
+          aroma: "Warm, spicy, camphoraceous culinary aroma",
+          work: "Aromatic tree — essential-oil defense & culinary flavoring",
+          uses: "Uses: Soups, rice dishes, stews, and spice mixes.",
+          benefits: "Benefits: Enhances flavor without extra salt; mild digestive aroma.",
+          harm: "Harm / Caution: Whole leaves stay stiff after cooking—remove before eating to avoid choking."
+        },
+        "mango leaf": {
+          name: "Mango leaf",
+          scientific: "Mangifera indica",
+          shape: "Long, narrow & pointed (lanceolate) with smooth, slightly wavy edges",
+          texture: "Glossy, leathery & smooth; reddish-purple young, dark green mature",
+          aroma: "Mild, sweet & resinous mango fragrance when crushed",
+          work: "Evergreen fruit tree — shade canopy & traditional ritual foliage",
+          uses: "Uses: Cultural garlands, herbal decoctions, and oral hygiene traditions.",
+          benefits: "Benefits: Contains mangiferin and polyphenols with antioxidant activity.",
+          harm: "Harm / Caution: Sap compounds in sensitive people can cause mild rash."
+        },
+        "tulsi leaf": {
+          name: "Tulsi leaf",
+          scientific: "Ocimum tenuiflorum (Holy Basil)",
+          shape: "Small, oval (elliptic) with slightly toothed/serrated margins",
+          texture: "Soft, matte & finely hairy on stems and leaf veins",
+          aroma: "Strong, spicy, clove-like herbal fragrance",
+          work: "Aromatic perennial herb — adaptogenic wellness & pollinator support",
+          uses: "Uses: Herbal tea, decoctions, and daily wellness routines.",
+          benefits: "Benefits: Supports respiratory comfort, stress resilience, and immunity.",
+          harm: "Harm / Caution: Excess intake can irritate stomach; consult a doctor if pregnant or on medication."
+        }
+      };
+
+      function normalizeLabel(label) {
+        return String(label || "")
+          .toLowerCase()
+          .replace(/\s+/g, " ")
+          .replace(/\s*\/\s*/g, "/")
+          .trim();
+      }
+
+      let model = null;
+      const qualityCanvas = document.createElement("canvas");
+      qualityCanvas.width = 96;
+      qualityCanvas.height = 96;
+      const qualityCtx = qualityCanvas.getContext("2d", { willReadFrequently: true });
+
+      async function ensureModel() {
+        if (!model) {
+          model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+        }
+        return model;
+      }
+
+      function checkQuality(source) {
+        const w = source.width || source.naturalWidth || source.videoWidth || 0;
+        const h = source.height || source.naturalHeight || source.videoHeight || 0;
+        if (w < 96 || h < 96) return false;
+
+        qualityCtx.clearRect(0, 0, 96, 96);
+        qualityCtx.drawImage(source, 0, 0, 96, 96);
+        const { data } = qualityCtx.getImageData(0, 0, 96, 96);
+
+        let sum = 0, sumSq = 0;
+        const gray = new Float32Array(96 * 96);
+        for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+          const g = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          gray[p] = g; sum += g; sumSq += g * g;
+        }
+        const mean = sum / gray.length;
+        const contrast = Math.sqrt(Math.max(0, sumSq / gray.length - mean * mean));
+
+        let edgeSum = 0, count = 0;
+        for (let y = 1; y < 95; y++) {
+          for (let x = 1; x < 95; x++) {
+            const idx = y * 96 + x;
+            edgeSum += Math.abs(-4 * gray[idx] + gray[idx - 1] + gray[idx + 1] + gray[idx - 96] + gray[idx + 96]);
+            count++;
+          }
+        }
+        const sharpness = edgeSum / count;
+
+        return mean >= 22 && mean <= 246 && contrast >= 14 && sharpness >= 2.2;
+      }
+
+      async function evaluatePhoto(source) {
+        if (!checkQuality(source)) return { matched: false };
+
+        const m = await ensureModel();
+        const preds = await tf.tidy(() => m.predict(source));
+        const sorted = [...preds].sort((a, b) => b.probability - a.probability);
+        const top = sorted[0];
+        const second = sorted[1] || { probability: 0 };
+        if (!top) return { matched: false };
+
+        const normLabel = normalizeLabel(top.className);
+        if (BLOCKED_CLASSES.has(normLabel)) return { matched: false };
+
+        const leaf = LEAF_DATABASE[normLabel];
+        const margin = top.probability - second.probability;
+
+        const isMatch =
+          Boolean(leaf) &&
+          top.probability >= MIN_MATCH &&
+          top.probability <= MAX_MATCH &&
+          margin >= MIN_MARGIN;
+
+        return isMatch ? { matched: true, leaf } : { matched: false };
+      }
+
+      return { ensureModel, evaluatePhoto };
+    })();
+
+    const MIN_PROCESS_MS = 750;
+    let webcam = null, webcamRafId = null, isWebcamRunning = false;
+    let activeToken = 0;
+
+    function nextPaint() {
+      return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+
+    function wait(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function setControlsBusy(busy) {
+      document.getElementById("camera-btn").disabled = busy;
+      document.getElementById("capture-btn").disabled = busy;
+      document.getElementById("image-upload").disabled = busy;
+    }
+
+    function showLoading(title, sub) {
+      document.getElementById("loading-title").textContent = title;
+      document.getElementById("loading-sub").textContent = sub;
+      document.getElementById("loading-box").style.display = "block";
+      document.getElementById("result-box").style.display = "none";
+      document.getElementById("leaf-details").style.display = "none";
+      document.getElementById("retry-prompt").style.display = "none";
+    }
+
+    function hideLoading() {
+      document.getElementById("loading-box").style.display = "none";
+    }
+
+    function renderDecision(decision) {
+      const box = document.getElementById("result-box");
+      const details = document.getElementById("leaf-details");
+      const retry = document.getElementById("retry-prompt");
+      box.style.display = "block";
+
+      if (decision && decision.matched && decision.leaf) {
+        document.getElementById("leaf-name").textContent = decision.leaf.name;
+        document.getElementById("scientific-name").textContent = decision.leaf.scientific;
+        document.getElementById("char-shape").textContent = decision.leaf.shape;
+        document.getElementById("char-texture").textContent = decision.leaf.texture;
+        document.getElementById("char-aroma").textContent = decision.leaf.aroma;
+        document.getElementById("char-work").textContent = decision.leaf.work;
+        document.getElementById("leaf-uses").textContent = decision.leaf.uses;
+        document.getElementById("leaf-benefits").textContent = decision.leaf.benefits;
+        document.getElementById("leaf-harm").textContent = decision.leaf.harm;
+        details.style.display = "block";
+        retry.style.display = "none";
+      } else {
+        details.style.display = "none";
+        retry.style.display = "block";
+      }
+    }
+
+    function stopWebcamMode() {
+      isWebcamRunning = false;
+      if (webcamRafId) {
+        cancelAnimationFrame(webcamRafId);
+        webcamRafId = null;
+      }
+      if (webcam) {
+        try { webcam.stop(); } catch {}
+        webcam = null;
+      }
+      document.getElementById("webcam-container").style.display = "none";
+      document.getElementById("webcam-container").innerHTML = "";
+      document.getElementById("capture-btn").style.display = "none";
+      document.getElementById("stop-cam-btn").style.display = "none";
+    }
+
+    function triggerNextScan() {
+      activeToken++;
+      hideLoading();
+      document.getElementById("result-box").style.display = "none";
+      document.getElementById("leaf-details").style.display = "none";
+      document.getElementById("retry-prompt").style.display = "none";
+      document.getElementById("image-upload").click();
+    }
+
+    async function startWebcamMode() {
+      const token = ++activeToken;
+      setControlsBusy(true);
+      showLoading("Opening camera...", "Preparing live preview.");
+      await nextPaint();
+
+      try {
+        stopWebcamMode();
+        await LeafBackendEngine.ensureModel();
+        if (token !== activeToken) return;
+
+        document.getElementById("preview-img").style.display = "none";
+        const camContainer = document.getElementById("webcam-container");
+        camContainer.style.display = "block";
+        camContainer.innerHTML = "";
+
+        webcam = new tmImage.Webcam(224, 224, true);
+        await webcam.setup();
+        await webcam.play();
+        if (token !== activeToken) {
+          stopWebcamMode();
+          return;
+        }
+
+        camContainer.appendChild(webcam.canvas);
+        isWebcamRunning = true;
+        document.getElementById("capture-btn").style.display = "inline-block";
+        document.getElementById("stop-cam-btn").style.display = "inline-block";
+        hideLoading();
+        webcamRafId = requestAnimationFrame(webcamLoop);
+      } catch {
+        if (token !== activeToken) return;
+        stopWebcamMode();
+        hideLoading();
+        renderDecision({ matched: false });
+      } finally {
+        setControlsBusy(false);
+      }
+    }
+
+    function webcamLoop() {
+      if (!isWebcamRunning || !webcam) return;
+      webcam.update();
+      webcamRafId = requestAnimationFrame(webcamLoop);
+    }
+
+    async function captureWebcamPhoto() {
+      if (!webcam) return;
+      const token = ++activeToken;
+      const started = performance.now();
+      setControlsBusy(true);
+      showLoading("Analyzing photo...", "Checking image clarity and match.");
+      await nextPaint();
+
+      let bitmap = null;
+      try {
+        webcam.update();
+        const snapCanvas = document.createElement("canvas");
+        snapCanvas.width = webcam.canvas.width;
+        snapCanvas.height = webcam.canvas.height;
+        snapCanvas.getContext("2d").drawImage(webcam.canvas, 0, 0);
+
+        const dataUrl = snapCanvas.toDataURL("image/png");
+        stopWebcamMode();
+
+        const img = document.getElementById("preview-img");
+        img.src = dataUrl;
+        img.style.display = "block";
+
+        bitmap = await createImageBitmap(snapCanvas);
+        const decision = await LeafBackendEngine.evaluatePhoto(bitmap);
+
+        const elapsed = performance.now() - started;
+        if (elapsed < MIN_PROCESS_MS) await wait(MIN_PROCESS_MS - elapsed);
+        if (token !== activeToken) return;
+
+        hideLoading();
+        renderDecision(decision);
+      } finally {
+        if (bitmap) bitmap.close();
+        setControlsBusy(false);
+      }
+    }
+
+    async function handleImageUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+
+      const token = ++activeToken;
+      const started = performance.now();
+      stopWebcamMode();
+      setControlsBusy(true);
+      showLoading("Checking photo...", "Please wait while we verify your photo.");
+      await nextPaint();
+
+      let bitmap = null;
+      let objectUrl = null;
+      try {
+        objectUrl = URL.createObjectURL(file);
+        const img = document.getElementById("preview-img");
+        img.src = objectUrl;
+        img.style.display = "block";
+
+        bitmap = await createImageBitmap(file);
+        const decision = await LeafBackendEngine.evaluatePhoto(bitmap);
+
+        const elapsed = performance.now() - started;
+        if (elapsed < MIN_PROCESS_MS) await wait(MIN_PROCESS_MS - elapsed);
+        if (token !== activeToken) return;
+
+        hideLoading();
+        renderDecision(decision);
+      } catch {
+        if (token !== activeToken) return;
+        hideLoading();
+        renderDecision({ matched: false });
+      } finally {
+        if (bitmap) bitmap.close();
+        if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
+        setControlsBusy(false);
+      }
+    }
+  </script>
+</body>
+</html>
